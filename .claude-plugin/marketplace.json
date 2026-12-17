@@ -1,0 +1,14 @@
+{
+  "name": "auto-rename",
+  "owner": {
+    "name": "Nicolò Boschi"
+  },
+  "plugins": [
+    {
+      "name": "auto-rename",
+      "source": "./",
+      "description": "Every few turns Haiku renames the session after what you are working on."
+    }
+  ],
+  "description": "Session names that keep up with the work."
+}

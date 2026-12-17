@@ -1,0 +1,64 @@
+# auto-rename
+
+A Claude Code plugin that keeps your session's name in step with your work.
+Every few turns, Haiku reads the conversation and renames the session, the
+same way `/rename` does. The name shows in `/resume`, the terminal title and
+anything else that reads Claude Code's session name.
+
+Why: Claude Code stops naming a session once it has a custom name, and
+`/clear` carries the old name into the new conversation, so a cleared session
+keeps describing work you finished long ago. This plugin fixes that.
+
+## Install
+
+```
+/plugin marketplace add nicoloboschi/claude-code-rename
+/plugin install auto-rename@auto-rename
+```
+
+Restart Claude Code after installing.
+
+## How it works
+
+- When a turn ends (`Stop` hook), it counts the turn. After the first turn and
+  every 5th after that, it asks Haiku for a 3–6 word name **in the background**.
+  The hook returns at once; nothing waits on the model.
+- When you send your next prompt (`UserPromptSubmit` hook), it applies the new
+  name through the hook's `sessionTitle` output.
+- Haiku sees the newest part of the conversation (your messages and the
+  replies, no tool output) and the current name, and keeps that name unless
+  the work has moved on.
+- **Your own names win.** If you `/rename` a session (or start it with
+  `--name`), the plugin leaves that session alone from then on.
+
+## Settings
+
+Environment variables, read when the hooks run:
+
+| variable | default | meaning |
+|---|---|---|
+| `CLAUDE_RENAME_EVERY` | `5` | rename after the first turn and every N turns |
+| `CLAUDE_RENAME_MODEL` | `haiku` | model used to pick the name |
+
+## Requirements and cost
+
+- `node` on your `PATH` (any recent version), and the `claude` CLI.
+- Each rename is one short `claude -p` call to Haiku, billed like any other
+  Claude Code usage. It runs with no tools, no MCP servers, no hooks and no
+  saved session.
+
+## Files
+
+- `hooks/hooks.json`: the two hooks.
+- `scripts/rename.mjs`: everything else, in one file.
+- State (turn counts, names it gave) lives in the plugin's data folder.
+
+## Test
+
+```
+node test/rename.test.mjs
+```
+
+## License
+
+MIT

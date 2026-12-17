@@ -1,0 +1,11 @@
+{
+  "description": "Stop counts turns and, every few, names the session with Haiku in the background. UserPromptSubmit applies the waiting name with sessionTitle, so no prompt ever waits on the model.",
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/rename.mjs\" stop \"${CLAUDE_PLUGIN_DATA}\"", "timeout": 10 } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/rename.mjs\" prompt \"${CLAUDE_PLUGIN_DATA}\"", "timeout": 10 } ] }
+    ]
+  }
+}
