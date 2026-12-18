@@ -7,7 +7,7 @@ mkdir "$tmp/bin" "$tmp/data"
 cat >"$tmp/bin/claude" <<'FAKE'
 #!/bin/sh
 cat >"$FAKE_SEEN"
-printf '{"type":"result","result":"\\n\\"Fix the login bug in auth.ts.\\"\\nextra line","usage":{"input_tokens":5,"cache_creation_input_tokens":10,"cache_read_input_tokens":20,"output_tokens":7},"total_cost_usd":0.0012}\n'
+printf '{"type":"result","result":"\\n\\"Fix the login bug in auth.ts.\\"\\nextra line","usage":{"input_tokens":5,"cache_creation_input_tokens":10,"cache_read_input_tokens":20,"output_tokens":7},"total_cost_usd":0.0012,"is_error":false}\n'
 FAKE
 chmod +x "$tmp/bin/claude"
 export PATH="$tmp/bin:$PATH" FAKE_SEEN="$tmp/seen" CLAUDE_RENAME_EVERY=2
@@ -52,13 +52,18 @@ out=$(echo '{"session_id":"s3","session_title":"My own name"}' | run prompt)
 [ -z "$out" ] && [ -f "$tmp/data/s3.manual" ] || fail "manual name overwritten: $out"
 
 # Long names are cut on a word.
-printf '#!/bin/sh\ncat >/dev/null; echo '"'"'{"result":"%s"}'"'"'\n' "$(printf 'word %.0s' $(seq 30))" >"$tmp/bin/claude"
+printf '#!/bin/sh\ncat >/dev/null; echo '"'"'{"is_error":false,"result":"%s"}'"'"'\n' "$(printf 'word %.0s' $(seq 30))" >"$tmp/bin/claude"
 echo "{\"session_id\":\"s4\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
 t=$(cat "$tmp/data/s4.pending"); [ ${#t} -le 60 ] && [ "${t% }" = "$t" ] || fail "long: '$t'"
 
 # Headless `claude -p` runs are left alone.
 echo "{\"session_id\":\"s5\",\"transcript_path\":\"$tmp/t.jsonl\"}" | CLAUDE_CODE_ENTRYPOINT=sdk-cli run stop
 [ -f "$tmp/data/s5.turns" ] && fail "headless run counted"
+
+# An API error is never a name.
+printf '#!/bin/sh\ncat >/dev/null; echo '"'"'{"is_error":true,"result":"API Error: overloaded"}'"'"'\n' >"$tmp/bin/claude"
+echo "{\"session_id\":\"s6\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
+[ -f "$tmp/data/s6.pending" ] && fail "error became a name: $(cat "$tmp/data/s6.pending")"
 
 # The log has one line per rename, with usage.
 grep -q "	1	.*	5+10+20	7	0.0012	.*	Fix the login bug in auth.ts\$" "$tmp/data/log" || fail "log: $(head -n 1 "$tmp/data/log")"

@@ -105,6 +105,8 @@ stop() {
         --setting-sources '' --strict-mcp-config --disable-slash-commands --tools '' \
         --output-format json 2>/dev/null)
   ) || exit 0
+  # A failed call still answers, with the error as its "result": never a name.
+  case $out in *'"is_error":false'*) ;; *) exit 0 ;; esac
   num() { printf '%s' "$out" | grep -o "\"$1\":[0-9.e-]*" | head -n 1 | cut -d: -f2; }
   title=$(printf '%s' "$out" | grep -oE '"result":"([^"\\]|\\.)*"' | head -n 1 |
     sed 's/^"result":"//; s/"$//; s/\\n/\n/g' | clean)
