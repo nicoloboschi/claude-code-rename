@@ -32,6 +32,8 @@ Restart Claude Code after installing.
 - Every rename is logged to `log` in the plugin's data folder
   (`~/.claude/plugins/data/auto-rename-auto-rename/`): time, seconds, bytes
   sent, tokens, cost and the name.
+- Headless runs (`claude -p`, scheduled jobs) are skipped: nobody sees their
+  name.
 - **Your own names win.** If you `/rename` a session (or start it with
   `--name`), the plugin leaves that session alone from then on.
 

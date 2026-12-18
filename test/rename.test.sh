@@ -11,7 +11,7 @@ printf '{"type":"result","result":"\\n\\"Fix the login bug in auth.ts.\\"\\nextr
 FAKE
 chmod +x "$tmp/bin/claude"
 export PATH="$tmp/bin:$PATH" FAKE_SEEN="$tmp/seen" CLAUDE_RENAME_EVERY=2
-unset CLAUDE_RENAME_CHILD 2>/dev/null || true
+unset CLAUDE_RENAME_CHILD CLAUDE_CODE_ENTRYPOINT 2>/dev/null || true
 cat >"$tmp/t.jsonl" <<'T'
 {"type":"user","message":{"content":"Fix the login bug"}}
 {"type":"assistant","message":{"content":[{"type":"thinking","thinking":"secret"}]}}
@@ -48,6 +48,10 @@ out=$(echo '{"session_id":"s3","session_title":"My own name"}' | run prompt)
 printf '#!/bin/sh\ncat >/dev/null; echo '"'"'{"result":"%s"}'"'"'\n' "$(printf 'word %.0s' $(seq 30))" >"$tmp/bin/claude"
 echo "{\"session_id\":\"s4\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
 t=$(cat "$tmp/data/s4.pending"); [ ${#t} -le 60 ] && [ "${t% }" = "$t" ] || fail "long: '$t'"
+
+# Headless `claude -p` runs are left alone.
+echo "{\"session_id\":\"s5\",\"transcript_path\":\"$tmp/t.jsonl\"}" | CLAUDE_CODE_ENTRYPOINT=sdk-cli run stop
+[ -f "$tmp/data/s5.turns" ] && fail "headless run counted"
 
 # The log has one line per rename, with usage.
 grep -q "	1	.*	5+10+20	7	0.0012	.*	Fix the login bug in auth.ts\$" "$tmp/data/log" || fail "log: $(head -n 1 "$tmp/data/log")"

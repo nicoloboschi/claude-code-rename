@@ -16,6 +16,9 @@ dir=$2
 case $dir in '' | *'${'*) dir="$HOME/.claude/auto-rename" ;; esac
 # The Haiku call is itself a Claude Code; it must never name anything.
 [ -n "$CLAUDE_RENAME_CHILD" ] && exit 0
+# `claude -p` (scripts, scheduled jobs): one turn, no next prompt to carry a
+# name, nobody looking at it. Naming those was most of the cost.
+[ "$CLAUDE_CODE_ENTRYPOINT" = sdk-cli ] && exit 0
 mkdir -p "$dir" 2>/dev/null || exit 0
 
 every=${CLAUDE_RENAME_EVERY:-5}
