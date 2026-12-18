@@ -61,7 +61,9 @@ stop() {
   # the log to its newest 1000 lines.
   if [ "$n" -eq 1 ]; then
     find "$dir" -type f ! -name log -mtime +30 -exec rm -f {} + 2>/dev/null
-    tail -n 1000 "$dir/log" >"$dir/log.$$" 2>/dev/null && mv "$dir/log.$$" "$dir/log"
+    if [ "$(wc -l <"$dir/log" 2>/dev/null || echo 0)" -gt 1000 ]; then
+      tail -n 1000 "$dir/log" >"$dir/log.$$" && mv "$dir/log.$$" "$dir/log"
+    fi
   fi
   [ "$n" -eq 1 ] || [ $((n % every)) -eq 0 ] || exit 0
 
