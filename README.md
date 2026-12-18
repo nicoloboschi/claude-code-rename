@@ -20,9 +20,9 @@ Restart Claude Code after installing.
 
 ## How it works
 
-- When a turn ends (`Stop` hook), it counts the turn. After the first turn and
-  every 5th after that, it asks Haiku for a 3–6 word name **in the background**.
-  The hook returns at once; nothing waits on the model.
+- When a turn ends (`Stop` hook, run in the background with `async`), it counts
+  the turn. After the first turn and every 5th after that, it asks Haiku for a
+  3–6 word name. Nothing waits on the model.
 - When you send your next prompt (`UserPromptSubmit` hook), it applies the new
   name through the hook's `sessionTitle` output.
 - Haiku sees the newest part of the conversation (your messages and the
@@ -42,7 +42,9 @@ Environment variables, read when the hooks run:
 
 ## Requirements and cost
 
-- `node` on your `PATH` (any recent version), and the `claude` CLI.
+- Nothing beyond Claude Code itself: the hooks are plain POSIX `sh` and call
+  the `claude` CLI. Works anywhere Claude Code runs hooks (macOS, Linux,
+  Windows through Git Bash).
 - Each rename is one short `claude -p` call to Haiku, billed like any other
   Claude Code usage. It runs with no tools, no MCP servers, no hooks and no
   saved session.
@@ -50,13 +52,13 @@ Environment variables, read when the hooks run:
 ## Files
 
 - `hooks/hooks.json`: the two hooks.
-- `scripts/rename.mjs`: everything else, in one file.
+- `scripts/rename.sh`: everything else, in one file.
 - State (turn counts, names it gave) lives in the plugin's data folder.
 
 ## Test
 
 ```
-node test/rename.test.mjs
+sh test/rename.test.sh
 ```
 
 ## License

@@ -1,0 +1,52 @@
+#!/bin/sh
+# Runs the hooks end to end with a fake `claude` that prints a messy name.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin" "$tmp/data"
+cat >"$tmp/bin/claude" <<'FAKE'
+#!/bin/sh
+cat >"$FAKE_SEEN"
+printf '\n"Fix the login bug in auth.ts."\nextra line\n'
+FAKE
+chmod +x "$tmp/bin/claude"
+export PATH="$tmp/bin:$PATH" FAKE_SEEN="$tmp/seen" CLAUDE_RENAME_EVERY=2
+unset CLAUDE_RENAME_CHILD 2>/dev/null || true
+cat >"$tmp/t.jsonl" <<'T'
+{"type":"user","message":{"content":"Fix the login bug"}}
+{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"secret"}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Found it"}]}}
+T
+run() { sh "$here/scripts/rename.sh" "$1" "$tmp/data"; }
+fail() { echo "FAIL: $*"; exit 1; }
+stop_in="{\"session_id\":\"s1\",\"transcript_path\":\"$tmp/t.jsonl\"}"
+
+echo "$stop_in" | run stop
+grep -q 'Found it' "$tmp/seen" || fail "conversation not sent"
+grep -q secret "$tmp/seen" && fail "thinking leaked"
+[ "$(cat "$tmp/data/s1.pending")" = "Fix the login bug in auth.ts" ] || fail "clean: $(cat "$tmp/data/s1.pending")"
+
+out=$(echo '{"session_id":"s1","prompt":"x \"session_id\":\"evil\""}' | run prompt)
+[ "$out" = '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","sessionTitle":"Fix the login bug in auth.ts"}}' ] || fail "prompt: $out"
+[ -z "$(echo '{"session_id":"s1"}' | run prompt)" ] || fail "pending not consumed"
+
+# Turn 2 renames (every 2), turn 3 does not.
+rm "$tmp/seen"; echo "$stop_in" | run stop; [ -f "$tmp/seen" ] || fail "turn 2 skipped"
+rm "$tmp/seen"; echo "$stop_in" | run stop; [ -f "$tmp/seen" ] && fail "turn 3 renamed"
+
+# After /clear: new session, carried-over name is ours, so not treated as yours.
+echo "{\"session_id\":\"s2\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
+out=$(echo '{"session_id":"s2","session_title":"Fix the login bug in auth.ts"}' | run prompt)
+[ -z "$out" ] && [ ! -f "$tmp/data/s2.manual" ] || fail "carried-over name mistaken for manual"
+
+# A name you typed: hands off.
+echo "{\"session_id\":\"s3\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
+out=$(echo '{"session_id":"s3","session_title":"My own name"}' | run prompt)
+[ -z "$out" ] && [ -f "$tmp/data/s3.manual" ] || fail "manual name overwritten"
+
+# Long names are cut on a word.
+printf '#!/bin/sh\ncat >/dev/null; echo "%s"\n' "$(printf 'word %.0s' $(seq 30))" >"$tmp/bin/claude"
+echo "{\"session_id\":\"s4\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
+t=$(cat "$tmp/data/s4.pending"); [ ${#t} -le 60 ] && [ "${t% }" = "$t" ] || fail "long: '$t'"
+
+echo ok
