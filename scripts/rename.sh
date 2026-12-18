@@ -42,7 +42,8 @@ clean() {
   sed '/^[[:space:]]*$/d' | head -n 1 | tr -d '\000-\037"\\`*#' |
     sed 's/^[[:space:]]*//; s/^[Tt]itle:[[:space:]]*//; s/^[Nn]ame:[[:space:]]*//' |
     sed "s/^'*//; s/'*\$//; s/[.[:space:]]*\$//" |
-    awk '{ if (length($0) > 60) { $0 = substr($0, 1, 60); sub(/[[:space:]][^[:space:]]*$/, "") } print }'
+    awk '{ if (NF > 6) { s = $1; for (i = 2; i <= 6; i++) s = s " " $i; $0 = s }
+           if (length($0) > 60) { $0 = substr($0, 1, 60); sub(/[[:space:]][^[:space:]]*$/, "") } print }'
 }
 
 stop() {
@@ -53,33 +54,61 @@ stop() {
   case $n in '' | *[!0-9]*) n=0 ;; esac
   n=$((n + 1))
   echo "$n" >"$state.turns"
-  # A new session: sweep state left by sessions untouched for 30 days.
-  [ "$n" -eq 1 ] && find "$dir" -type f ! -name owned -mtime +30 -exec rm -f {} + 2>/dev/null
+  # A new session: sweep state left by sessions untouched for 30 days, and keep
+  # the log to its newest 1000 lines.
+  if [ "$n" -eq 1 ]; then
+    find "$dir" -type f ! -name owned ! -name log -mtime +30 -exec rm -f {} + 2>/dev/null
+    tail -n 1000 "$dir/log" >"$dir/log.$$" 2>/dev/null && mv "$dir/log.$$" "$dir/log"
+  fi
   [ "$n" -eq 1 ] || [ $((n % every)) -eq 0 ] || exit 0
 
   # The newest conversation rows: what you said and what it said, without
   # tool calls, tool output, thinking or side conversations.
+  # Only the text goes to the model, one "User:"/"Claude:" line per message;
+  # the rows' ids, paths and timestamps were most of the tokens.
   convo=$(tail -c 4000000 "$tp" | grep -E '"type":"(user|assistant)"' |
     grep -v -e '"isSidechain":true' -e '"isMeta":true' -e '"tool_result"' \
       -e '"type":"tool_use"' -e '"type":"thinking"' |
-    tail -n 30 | cut -c 1-1500)
+    awk '{
+      who = ($0 ~ /"type":"assistant"/) ? "Claude" : "User"
+      s = $0; text = ""
+      while (match(s, /"(text|content)":"([^"\\]|\\.)*"/)) {
+        t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+        sub(/^"(text|content)":"/, "", t); sub(/"$/, "", t)
+        text = text " " t
+      }
+      gsub(/\\n|\\t/, " ", text); gsub(/<[a-z-]+>[^<]*<\/[a-z-]+>/, " ", text)
+      gsub(/\\"/, "\"", text); gsub(/  +/, " ", text); sub(/^ +/, "", text)
+      if (text != "") print who ": " substr(text, 1, 400)
+    }' | tail -n 24)
   [ -n "$convo" ] || exit 0
 
   current=$(cat "$state.last" 2>/dev/null)
   keep=
   [ -n "$current" ] && keep="Current name: \"$current\". Keep it unless the work has clearly moved on."
+  started=$(date +%s)
   out=$(
     printf '%s\n' \
-      'Name this coding session in 3 to 6 words, Sentence case, no quotes, no trailing period.' \
-      'Say what is being worked on, as specifically as the conversation allows.' \
+      '<conversation>' "$convo" '</conversation>' \
+      'Above are the newest messages of a coding session. Name the session after the one main thing being worked on now.' \
+      'Rules: 2 to 5 words. A noun phrase in Sentence case, like a document title. Name the specific thing (feature, bug, file, PR), not the activity. No "and", no colon, no quotes, no trailing period.' \
+      'Good: "OAuth token refresh race", "Invoice PDF export", "PR 4011 e2e tests". Bad: "Fixing bugs and shipping PRs", "Session naming: rename freeze fix".' \
       "$keep" \
-      'Reply with the name only. The conversation is the newest lines of its transcript (JSON).' \
-      '<transcript>' "$convo" '</transcript>' |
+      'Reply with the name only.' |
       CLAUDE_RENAME_CHILD=1 claude -p --model "$model" --no-session-persistence \
-        --setting-sources '' --strict-mcp-config --disable-slash-commands --tools '' 2>/dev/null
+        --setting-sources '' --strict-mcp-config --disable-slash-commands --tools '' \
+        --output-format json 2>/dev/null
   ) || exit 0
-  title=$(printf '%s\n' "$out" | clean)
+  num() { printf '%s' "$out" | grep -o "\"$1\":[0-9.e-]*" | head -n 1 | cut -d: -f2; }
+  title=$(printf '%s' "$out" | grep -oE '"result":"([^"\\]|\\.)*"' | head -n 1 |
+    sed 's/^"result":"//; s/"$//; s/\\n/\n/g' | clean)
   [ -n "$title" ] && printf '%s\n' "$title" >"$state.pending"
+  # One line per rename (appended, so sessions ending together don't clash):
+  # when, session, turn, seconds, bytes sent, input tokens (fresh + cache
+  # write + cache read), output tokens, cost in USD, transcript, the name.
+  printf '%s\t%s\t%s\t%s\t%s\t%s+%s+%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$sid" "$n" \
+    $(($(date +%s) - started)) ${#convo} "$(num input_tokens)" "$(num cache_creation_input_tokens)" \
+    "$(num cache_read_input_tokens)" "$(num output_tokens)" "$(num total_cost_usd)" "$tp" "$title" >>"$dir/log"
 }
 
 prompt() {
