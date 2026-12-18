@@ -24,7 +24,12 @@ Restart Claude Code after installing.
   the turn. After the first turn and every 5th after that, it asks Haiku for a
   3–6 word name. Nothing waits on the model.
 - When you send your next prompt (`UserPromptSubmit` hook), it applies the new
-  name through the hook's `sessionTitle` output.
+  name through the hook's `sessionTitle` output: that is the only moment
+  Claude Code takes a name from a hook.
+- So the name doesn't wait for you, it is also appended to the session's
+  transcript as the same row `/rename` writes, the moment it is ready. Apps
+  and `/resume` that read the transcript show it at once. Turn this off with
+  `CLAUDE_RENAME_WRITE_TRANSCRIPT=0`.
 - Haiku sees only message text (no tool calls, tool output or transcript
   metadata): your first few requests, which say what the session is about,
   the newest messages, and the current name. It keeps that name unless the
@@ -48,6 +53,7 @@ Environment variables, read when the hooks run:
 |---|---|---|
 | `CLAUDE_RENAME_EVERY` | `5` | rename after the first turn and every N turns |
 | `CLAUDE_RENAME_MODEL` | `haiku` | model used to pick the name |
+| `CLAUDE_RENAME_WRITE_TRANSCRIPT` | `1` | `0`: don't append the name row to the transcript |
 
 ## Requirements and cost
 

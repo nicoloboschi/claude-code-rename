@@ -27,6 +27,7 @@ grep -q 'Found it' "$tmp/seen" || fail "conversation not sent"
 grep -q secret "$tmp/seen" && fail "thinking leaked"
 grep -q noise "$tmp/seen" && fail "task notification leaked"
 [ "$(cat "$tmp/data/s1.pending")" = "Fix the login bug in auth.ts" ] || fail "clean: $(cat "$tmp/data/s1.pending")"
+[ "$(tail -n 1 "$tmp/t.jsonl")" = '{"type":"custom-title","customTitle":"Fix the login bug in auth.ts","sessionId":"s1"}' ] || fail "transcript row: $(tail -n 1 "$tmp/t.jsonl")"
 
 out=$(echo '{"session_id":"s1","prompt":"x \"session_id\":\"evil\""}' | run prompt)
 [ "$out" = '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","sessionTitle":"Fix the login bug in auth.ts"}}' ] || fail "prompt: $out"

@@ -121,7 +121,15 @@ stop() {
   num() { printf '%s' "$out" | grep -o "\"$1\":[0-9.e-]*" | head -n 1 | cut -d: -f2; }
   title=$(printf '%s' "$out" | grep -oE '"result":"([^"\\]|\\.)*"' | head -n 1 |
     sed 's/^"result":"//; s/"$//; s/\\n/\n/g' | clean)
-  [ -n "$title" ] && printf '%s\n' "$title" >"$state.pending"
+  if [ -n "$title" ] && [ "$title" != "$current" ]; then
+    printf '%s\n' "$title" >"$state.pending"
+    # Claude Code only takes a hook's name on your next prompt. Until then, a
+    # name row at the end of the transcript (the same row /rename writes) shows
+    # the new name to anything reading it: /resume, terminal apps. One short
+    # append, atomic. CLAUDE_RENAME_WRITE_TRANSCRIPT=0 turns it off.
+    [ "${CLAUDE_RENAME_WRITE_TRANSCRIPT:-1}" = 0 ] ||
+      printf '{"type":"custom-title","customTitle":"%s","sessionId":"%s"}\n' "$title" "$sid" >>"$tp"
+  fi
   # One line per rename (appended, so sessions ending together don't clash):
   # when, session, turn, seconds, bytes sent, input tokens (fresh + cache
   # write + cache read), output tokens, cost in USD, transcript, the name.
