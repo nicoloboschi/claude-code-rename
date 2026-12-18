@@ -25,9 +25,10 @@ Restart Claude Code after installing.
   3–6 word name. Nothing waits on the model.
 - When you send your next prompt (`UserPromptSubmit` hook), it applies the new
   name through the hook's `sessionTitle` output.
-- Haiku sees only the text of the newest messages (yours and Claude's: no
-  tool calls, tool output or transcript metadata) and the current name, and
-  keeps that name unless the work has moved on. A rename is about 5k input
+- Haiku sees only message text (no tool calls, tool output or transcript
+  metadata): your first few requests, which say what the session is about,
+  the newest messages, and the current name. It keeps that name unless the
+  session's main subject has changed, so names don't chase every subtask. A rename is about 5k input
   tokens, mostly cached, roughly $0.0005.
 - Every rename is logged to `log` in the plugin's data folder
   (`~/.claude/plugins/data/auto-rename-auto-rename/`): time, seconds, bytes

@@ -67,37 +67,44 @@ stop() {
   fi
   [ "$n" -eq 1 ] || [ $((n % every)) -eq 0 ] || exit 0
 
-  # The newest conversation rows: what you said and what it said, without
-  # tool calls, tool output, thinking or side conversations.
-  # Only the text goes to the model, one "User:"/"Claude:" line per message;
-  # the rows' ids, paths and timestamps were most of the tokens.
-  convo=$(tail -c 4000000 "$tp" | grep -E '"type":"(user|assistant)"' |
-    grep -v -e '"isSidechain":true' -e '"isMeta":true' -e '"tool_result"' \
-      -e '"type":"tool_use"' -e '"type":"thinking"' |
-    awk '{
-      who = ($0 ~ /"type":"assistant"/) ? "Claude" : "User"
-      s = $0; text = ""
-      while (match(s, /"(text|content)":"([^"\\]|\\.)*"/)) {
-        t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
-        sub(/^"(text|content)":"/, "", t); sub(/"$/, "", t)
-        text = text " " t
-      }
-      gsub(/\\n|\\t/, " ", text); gsub(/<[a-z-]+>[^<]*<\/[a-z-]+>/, " ", text)
-      gsub(/\\"/, "\"", text); gsub(/  +/, " ", text); sub(/^ +/, "", text)
-      if (text != "") print who ": " substr(text, 1, 400)
-    }' | tail -n 24)
+  # Conversation rows as plain text: what you said and what it said, without
+  # tool calls, tool output, thinking or side conversations. Only the text goes
+  # to the model, one "User:"/"Claude:" line per message; the rows' ids, paths
+  # and timestamps were most of the tokens.
+  rows() {
+    grep -E '"type":"(user|assistant)"' |
+      grep -v -e '"isSidechain":true' -e '"isMeta":true' -e '"tool_result"' \
+        -e '"type":"tool_use"' -e '"type":"thinking"' |
+      awk -v max="$1" '{
+        who = ($0 ~ /"type":"assistant"/) ? "Claude" : "User"
+        s = $0; text = ""
+        while (match(s, /"(text|content)":"([^"\\]|\\.)*"/)) {
+          t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+          sub(/^"(text|content)":"/, "", t); sub(/"$/, "", t)
+          text = text " " t
+        }
+        gsub(/\\n|\\t/, " ", text); gsub(/<[a-z-]+>[^<]*<\/[a-z-]+>/, " ", text)
+        gsub(/\\"/, "\"", text); gsub(/  +/, " ", text); sub(/^ +/, "", text)
+        if (text != "") print who ": " substr(text, 1, max)
+      }'
+  }
+  # How the session began (its first requests: what it is about) and where it
+  # is now. Seeing only the newest turns made the name chase each subtask.
+  first=$(head -c 2000000 "$tp" | rows 300 | grep '^User: ' | head -n 3)
+  convo=$(tail -c 4000000 "$tp" | rows 400 | tail -n 20)
   [ -n "$convo" ] || exit 0
 
   current=$(cat "$state.last" 2>/dev/null)
   keep=
-  [ -n "$current" ] && keep="Current name: \"$current\". Keep it unless the work has clearly moved on."
+  [ -n "$current" ] && keep="Current name: \"$current\". Reply with it unchanged if it still fits the session as a whole; change it only if the main subject is now different."
   started=$(date +%s)
   out=$(
     printf '%s\n' \
-      '<conversation>' "$convo" '</conversation>' \
-      'Above are the newest messages of a coding session. Name the session after the one main thing being worked on now.' \
-      'Rules: 2 to 5 words. A noun phrase in Sentence case, like a document title. Name the specific thing (feature, bug, file, PR), not the activity. No "and", no colon, no quotes, no trailing period.' \
-      'Good: "OAuth token refresh race", "Invoice PDF export", "PR 4011 e2e tests". Bad: "Fixing bugs and shipping PRs", "Session naming: rename freeze fix".' \
+      '<start>' "$first" '</start>' \
+      '<latest>' "$convo" '</latest>' \
+      'Above: how a coding session started, and its newest messages. Name the session after its main subject: the thing the whole session is about, not the latest small step.' \
+      'Rules: 2 to 5 words. A noun phrase in Sentence case, like a document title. Name the specific thing (feature, bug, file, PR), not the activity. One subject only: never "and" or "&". No colon, no quotes, no trailing period.' \
+      'Good: "OAuth token refresh race", "Invoice PDF export", "PR 4011 e2e tests". Bad: "Fixing bugs and shipping PRs", "Session naming: rename freeze fix", "Keyword research and scoreboard job".' \
       "$keep" \
       'Reply with the name only.' |
       # Run from our own folder with CLAUDE.md, memory, git notes and thinking
