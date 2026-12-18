@@ -1,6 +1,6 @@
 {
   "name": "auto-rename",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Keeps the session name in step with the work: every few turns Haiku names the session, in place, like /rename.",
   "author": { "name": "Nicolò Boschi" },
   "repository": "https://github.com/nicoloboschi/claude-code-rename",

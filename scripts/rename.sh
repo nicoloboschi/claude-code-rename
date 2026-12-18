@@ -98,9 +98,12 @@ stop() {
       'Good: "OAuth token refresh race", "Invoice PDF export", "PR 4011 e2e tests". Bad: "Fixing bugs and shipping PRs", "Session naming: rename freeze fix".' \
       "$keep" \
       'Reply with the name only.' |
-      CLAUDE_RENAME_CHILD=1 claude -p --model "$model" --no-session-persistence \
+      # Run from our own folder with CLAUDE.md, memory, git notes and thinking
+      # off: in a project with a big CLAUDE.md that was 12k tokens a rename.
+      (cd "$dir" && CLAUDE_RENAME_CHILD=1 CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
+        CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1 CLAUDE_CODE_DISABLE_THINKING=1 MAX_THINKING_TOKENS=0 claude -p --model "$model" --no-session-persistence \
         --setting-sources '' --strict-mcp-config --disable-slash-commands --tools '' \
-        --output-format json 2>/dev/null
+        --output-format json 2>/dev/null)
   ) || exit 0
   num() { printf '%s' "$out" | grep -o "\"$1\":[0-9.e-]*" | head -n 1 | cut -d: -f2; }
   title=$(printf '%s' "$out" | grep -oE '"result":"([^"\\]|\\.)*"' | head -n 1 |
