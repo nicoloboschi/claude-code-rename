@@ -34,15 +34,22 @@ out=$(echo '{"session_id":"s1","prompt":"x \"session_id\":\"evil\""}' | run prom
 rm "$tmp/seen"; echo "$stop_in" | run stop; [ -f "$tmp/seen" ] || fail "turn 2 skipped"
 rm "$tmp/seen"; echo "$stop_in" | run stop; [ -f "$tmp/seen" ] && fail "turn 3 renamed"
 
-# After /clear: new session, carried-over name is ours, so not treated as yours.
+# A name already there when we first look (older, or carried over by /clear)
+# is replaced.
 echo "{\"session_id\":\"s2\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
-out=$(echo '{"session_id":"s2","session_title":"Fix the login bug in auth.ts"}' | run prompt)
-[ -z "$out" ] && [ ! -f "$tmp/data/s2.manual" ] || fail "carried-over name mistaken for manual"
+out=$(echo '{"session_id":"s2","session_title":"Old name from before"}' | run prompt)
+case $out in *'"sessionTitle":"Fix the login bug in auth.ts"'*) ;; *) fail "existing name not replaced: $out" ;; esac
 
-# A name you typed: hands off.
+# Our own name coming back is not a rename by you.
+echo "{\"session_id\":\"s2\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
+echo '{"session_id":"s2","session_title":"Fix the login bug in auth.ts"}' | run prompt >/dev/null
+[ -f "$tmp/data/s2.manual" ] && fail "own name taken for yours"
+
+# You rename it mid-session: hands off from then on.
+echo '{"session_id":"s3"}' | run prompt >/dev/null
 echo "{\"session_id\":\"s3\",\"transcript_path\":\"$tmp/t.jsonl\"}" | run stop
 out=$(echo '{"session_id":"s3","session_title":"My own name"}' | run prompt)
-[ -z "$out" ] && [ -f "$tmp/data/s3.manual" ] || fail "manual name overwritten"
+[ -z "$out" ] && [ -f "$tmp/data/s3.manual" ] || fail "manual name overwritten: $out"
 
 # Long names are cut on a word.
 printf '#!/bin/sh\ncat >/dev/null; echo '"'"'{"result":"%s"}'"'"'\n' "$(printf 'word %.0s' $(seq 30))" >"$tmp/bin/claude"

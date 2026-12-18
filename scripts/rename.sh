@@ -60,7 +60,7 @@ stop() {
   # A new session: sweep state left by sessions untouched for 30 days, and keep
   # the log to its newest 1000 lines.
   if [ "$n" -eq 1 ]; then
-    find "$dir" -type f ! -name owned ! -name log -mtime +30 -exec rm -f {} + 2>/dev/null
+    find "$dir" -type f ! -name log -mtime +30 -exec rm -f {} + 2>/dev/null
     tail -n 1000 "$dir/log" >"$dir/log.$$" 2>/dev/null && mv "$dir/log.$$" "$dir/log"
   fi
   [ "$n" -eq 1 ] || [ $((n % every)) -eq 0 ] || exit 0
@@ -117,17 +117,19 @@ stop() {
 prompt() {
   named=$(field session_title)
   last=$(cat "$state.last" 2>/dev/null)
-  # A name we didn't give (owned = every name this plugin gave, across sessions,
-  # since /clear carries the old one over): yours. Hands off for good.
-  if [ -n "$named" ] && [ "$named" != "$last" ] && ! grep -Fxq -- "$named" "$dir/owned" 2>/dev/null; then
+  # The name changed since the last prompt, and not to one we gave: you renamed
+  # it (/rename, or an app doing it for you). Hands off for good. A name already
+  # there when we first look (an older one, or one /clear carried over) is not
+  # a rename, and gets replaced.
+  if [ -f "$state.seen" ] && [ "$named" != "$(cat "$state.seen")" ] && [ "$named" != "$last" ]; then
     : >"$state.manual"
   fi
+  printf '%s\n' "$named" >"$state.seen"
   [ -f "$state.pending" ] || exit 0
   title=$(cat "$state.pending")
   rm -f "$state.pending"
   [ -f "$state.manual" ] && exit 0
   if [ -z "$title" ] || [ "$title" = "$named" ]; then exit 0; fi
-  { cat "$dir/owned" 2>/dev/null; printf '%s\n' "$title"; } | tail -n 500 >"$dir/owned.tmp" && mv "$dir/owned.tmp" "$dir/owned"
   printf '%s\n' "$title" >"$state.last"
   printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","sessionTitle":"%s"}}\n' "$title"
 }

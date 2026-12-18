@@ -34,8 +34,10 @@ Restart Claude Code after installing.
   sent, tokens, cost and the name.
 - Headless runs (`claude -p`, scheduled jobs) are skipped: nobody sees their
   name.
-- **Your own names win.** If you `/rename` a session (or start it with
-  `--name`), the plugin leaves that session alone from then on.
+- **Your own names win.** If you `/rename` a session (or an app renames it for
+  you) while the plugin is running, it leaves that session alone from then on.
+  A name the session already had when the plugin first saw it (an older one,
+  or one `/clear` carried over) is replaced.
 
 ## Settings
 
@@ -59,7 +61,7 @@ Environment variables, read when the hooks run:
 
 - `hooks/hooks.json`: the two hooks.
 - `scripts/rename.sh`: everything else, in one file.
-- State (turn counts, names it gave) lives in the plugin's data folder.
+- State (turn counts, the last name it gave) lives in the plugin's data folder.
 
 ## Test
 
