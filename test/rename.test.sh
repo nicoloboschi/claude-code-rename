@@ -16,6 +16,7 @@ cat >"$tmp/t.jsonl" <<'T'
 {"type":"user","message":{"content":"Fix the login bug"}}
 {"type":"assistant","message":{"content":[{"type":"thinking","thinking":"secret"}]}}
 {"type":"assistant","message":{"content":[{"type":"text","text":"Found it"}]}}
+{"type":"user","message":{"content":"<task-notification>\n<task-id>b42</task-id>\nnoise</task-notification>"}}
 T
 run() { sh "$here/scripts/rename.sh" "$1" "$tmp/data"; }
 fail() { echo "FAIL: $*"; exit 1; }
@@ -24,6 +25,7 @@ stop_in="{\"session_id\":\"s1\",\"transcript_path\":\"$tmp/t.jsonl\"}"
 echo "$stop_in" | run stop
 grep -q 'Found it' "$tmp/seen" || fail "conversation not sent"
 grep -q secret "$tmp/seen" && fail "thinking leaked"
+grep -q noise "$tmp/seen" && fail "task notification leaked"
 [ "$(cat "$tmp/data/s1.pending")" = "Fix the login bug in auth.ts" ] || fail "clean: $(cat "$tmp/data/s1.pending")"
 
 out=$(echo '{"session_id":"s1","prompt":"x \"session_id\":\"evil\""}' | run prompt)

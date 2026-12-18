@@ -74,7 +74,8 @@ stop() {
   rows() {
     grep -E '"type":"(user|assistant)"' |
       grep -v -e '"isSidechain":true' -e '"isMeta":true' -e '"tool_result"' \
-        -e '"type":"tool_use"' -e '"type":"thinking"' |
+        -e '"type":"tool_use"' -e '"type":"thinking"' \
+        -e '"content":"<task-notification>' -e '"content":"<local-command' |
       awk -v max="$1" '{
         who = ($0 ~ /"type":"assistant"/) ? "Claude" : "User"
         s = $0; text = ""
