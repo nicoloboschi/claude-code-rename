@@ -107,8 +107,9 @@ stop() {
       'Good: "OAuth token refresh race", "Invoice PDF export", "PR 4011 e2e tests". Bad: "Fixing bugs and shipping PRs", "Session naming: rename freeze fix", "Keyword research and scoreboard job".' \
       "$keep" \
       'Reply with the name only.' |
-      # Run from our own folder with CLAUDE.md, memory, git notes and thinking
-      # off: in a project with a big CLAUDE.md that was 12k tokens a rename.
+      # Run from our own folder with CLAUDE.md, memory and git notes off: in a
+      # project with a big CLAUDE.md that was 12k tokens a rename. (Haiku still
+      # thinks on longer prompts whatever the settings say: ~200 tokens.)
       (cd "$dir" && CLAUDE_RENAME_CHILD=1 CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
         CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1 CLAUDE_CODE_DISABLE_THINKING=1 MAX_THINKING_TOKENS=0 claude -p --model "$model" --no-session-persistence \
         --setting-sources '' --strict-mcp-config --disable-slash-commands --tools '' \
